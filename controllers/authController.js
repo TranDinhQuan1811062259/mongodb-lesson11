@@ -1,11 +1,15 @@
 const Account = require('../models/accountModel');
+const Customer = require('../models/customerModel');
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken'); // Import thư viện JWT
+const jwt = require('jsonwebtoken');
 
-// 1. Đăng ký tài khoản (Register)
+// Sử dụng chung 1 biến môi trường để tránh lỗi invalid signature
+const ACCESS_TOKEN_SECRET = process.env.ACCESS_TOKEN_SECRET || 'your_secret_key';
+
+// 1. ĐĂNG KÝ
 exports.register = async (req, res) => {
     try {
-        const { email, password, role } = req.body;
+        const { name, email, password, role } = req.body;
 
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
@@ -16,42 +20,47 @@ exports.register = async (req, res) => {
             role: role || 'Customer',
             isActive: true
         });
-
         await newAccount.save();
+
+        // NẾU LÀ CUSTOMER, TẠO THÊM DOCUMENT TRONG COLLECTION CUSTOMERS
+        if (newAccount.role === 'Customer') {
+            const newCustomer = new Customer({
+                _id: newAccount._id,
+                name: name || "Khách hàng mới",
+                email: email,
+                accountId: newAccount._id
+            });
+            await newCustomer.save();
+        }
+
         res.status(201).json({ message: "Đăng ký thành công!", accountId: newAccount._id });
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
 };
 
-// 2. Đăng nhập (Login)
+// 2. ĐĂNG NHẬP
 exports.login = async (req, res) => {
     try {
         const { email, password } = req.body;
-        const account = await Account.findOne({ email });
 
-        if (!account || !account.isActive) {
-            return res.status(401).json({ message: "Tài khoản không tồn tại hoặc đã bị khóa!" });
-        }
+        const account = await Account.findOne({ email });
+        if (!account) return res.status(400).json({ message: "Email không tồn tại!" });
 
         const isMatch = await bcrypt.compare(password, account.password);
-        if (!isMatch) {
-            return res.status(401).json({ message: "Sai mật khẩu!" });
-        }
+        if (!isMatch) return res.status(400).json({ message: "Mật khẩu không chính xác!" });
 
-        // TẠO TOKEN JWT
-        // Đính kèm ID và Role để middleware có thể kiểm tra quyền sau này
+        // TẠO TOKEN với secret key đã đồng bộ
         const token = jwt.sign(
             { id: account._id, role: account.role }, 
-            process.env.ACCESS_TOKEN_SECRET, 
-            { expiresIn: '1h' } // Token có thời hạn 1 giờ
+            ACCESS_TOKEN_SECRET, 
+            { expiresIn: '1h' }
         );
 
         res.status(200).json({ 
             message: "Đăng nhập thành công!", 
-            token: token, // Gửi token về cho client
-            role: account.role, 
-            accountId: account._id 
+            token: token,
+            role: account.role 
         });
     } catch (error) {
         res.status(500).json({ error: error.message });

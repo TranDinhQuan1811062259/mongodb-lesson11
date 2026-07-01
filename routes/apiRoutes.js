@@ -17,19 +17,20 @@ router.post('/register', authController.register);
 router.post('/login', authController.login);
 
 // ==========================================
+// ROUTES KHÁCH HÀNG (Customers)
+// ==========================================
+// Lưu ý: Đảm bảo customerController có export hàm getAllCustomers
+router.get('/customers', authenticateToken, authorize(['Manager', 'Employee']), customerController.getAllCustomers);
+
+// ==========================================
 // ROUTES BẤT ĐỘNG SẢN (Property)
 // ==========================================
-// Xem danh sách: Ai cũng xem được
 router.get('/properties', propertyController.getAllProperties);
-
-// Đăng tin: Chỉ Manager hoặc Employee
 router.post('/properties', 
     authenticateToken, 
-    authorize(['Manager', 'Employee']), // Cập nhật theo role trong Account
+    authorize(['Manager', 'Employee']), 
     propertyController.createProperty
 );
-
-// Cập nhật: Chỉ Manager hoặc Employee
 router.put('/properties/:id', 
     authenticateToken, 
     authorize(['Manager', 'Employee']), 
@@ -39,18 +40,22 @@ router.put('/properties/:id',
 // ==========================================
 // ROUTES ĐƠN CỌC (DepositOrders)
 // ==========================================
-// Tạo đơn cọc: Chỉ Customer
 router.post('/deposit-orders', 
     authenticateToken, 
     authorize(['Customer']), 
     depositOrderController.createDeposit
 );
 
-// Xem đơn của chính mình: Chỉ Customer
 router.get('/customers/my-orders', 
     authenticateToken, 
     authorize(['Customer']), 
     depositOrderController.getMyOrders
+);
+
+router.get('/deposit-orders', 
+    authenticateToken, 
+    authorize(['Manager', 'Employee']), 
+    depositOrderController.getAllDepositOrders
 );
 
 module.exports = router;
